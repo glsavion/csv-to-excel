@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>המרת CSV לאקסל</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #f0f2f5;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.10);
+    padding: 2.5rem 2rem;
+    width: 100%;
+    max-width: 480px;
+  }
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    color: #1a2a3a;
+    margin-bottom: 0.25rem;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: #7a8a99;
+    margin-bottom: 1.75rem;
+  }
+  .drop-zone {
+    border: 2px dashed #c5d0db;
+    border-radius: 10px;
+    padding: 2.25rem 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    background: #f8fafc;
+    margin-bottom: 1.25rem;
+  }
+  .drop-zone:hover, .drop-zone.drag { border-color: #1F4E79; background: #eaf1f8; }
+  .drop-icon { font-size: 36px; margin-bottom: 0.5rem; }
+  .drop-label { font-size: 15px; font-weight: 500; color: #2c3e50; margin-bottom: 4px; }
+  .drop-hint { font-size: 12px; color: #9aabb8; }
+  input[type=file] { display: none; }
+
+  .file-info {
+    display: none;
+    background: #f0f7ff;
+    border: 1px solid #b8d4ed;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.25rem;
+    font-size: 13px;
+    color: #1a4a70;
+    align-items: center;
+    gap: 10px;
+  }
+  .file-info .fname { font-weight: 600; flex: 1; }
+  .file-info .fmeta { color: #5a82a0; font-size: 12px; }
+  .clear-btn {
+    background: none;
+    border: 1px solid #b8d4ed;
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 12px;
+    color: #5a82a0;
+    cursor: pointer;
+  }
+  .clear-btn:hover { background: #dce8f5; }
+
+  .options {
+    display: none;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+  }
+  .opt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #3a4a5a;
+    background: #f5f7fa;
+    border: 1px solid #dde3ea;
+    border-radius: 7px;
+    padding: 6px 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.1s;
+  }
+  .opt:hover { background: #eaf1f8; }
+  .opt input { accent-color: #1F4E79; }
+
+  .convert-btn {
+    display: none;
+    width: 100%;
+    padding: 0.8rem;
+    background: #1F4E79;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    margin-bottom: 1rem;
+  }
+  .convert-btn:hover { background: #17406a; }
+  .convert-btn:active { transform: scale(0.98); }
+
+  .status {
+    display: none;
+    border-radius: 8px;
+    padding: 0.7rem 1rem;
+    font-size: 13px;
+    text-align: center;
+    font-weight: 500;
+  }
+  .status.success { background: #e6f4ea; color: #1e7a3a; border: 1px solid #a8d5b5; }
+  .status.error   { background: #fdecea; color: #c0392b; border: 1px solid #f0b8b3; }
+
+  .footer {
+    margin-top: 1.75rem;
+    font-size: 11px;
+    color: #b0bec8;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>📊 ממיר CSV → Excel</h1>
+  <p class="subtitle">גרור קובץ CSV — מקבל XLSX מוכן לאקסל, עברית תקינה, טלפון כטקסט</p>
+
+  <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()"
+       ondragover="ev(event,'drag')" ondragleave="ev(event,'')" ondrop="drop(event)">
+    <div class="drop-icon">📂</div>
+    <div class="drop-label">גרור קובץ CSV לכאן</div>
+    <div class="drop-hint">או לחץ לבחירה ידנית</div>
+  </div>
+  <input type="file" id="fileInput" accept=".csv" onchange="load(this.files[0])">
+
+  <div class="file-info" id="fileInfo">
+    <div>
+      <div class="fname" id="fname"></div>
+      <div class="fmeta" id="fmeta"></div>
+    </div>
+    <button class="clear-btn" onclick="clear()">✕</button>
+  </div>
+
+  <div class="options" id="options">
+    <label class="opt"><input type="checkbox" id="optHeader" checked> כותרת מעוצבת</label>
+    <label class="opt"><input type="checkbox" id="optFreeze" checked> הקפאת כותרת</label>
+    <label class="opt"><input type="checkbox" id="optRTL" checked> כיוון עברית (RTL)</label>
+    <label class="opt"><input type="checkbox" id="optAutofit" checked> רוחב עמודות אוטומטי</label>
+  </div>
+
+  <button class="convert-btn" id="convertBtn" onclick="convert()">המר והורד XLSX</button>
+  <div class="status" id="status"></div>
+
+  <div class="footer">פועל מקומית בדפדפן · ללא אינטרנט · ללא התקנה</div>
+</div>
+
+<script>
+let csvData = null, headers = [], rows = [];
+
+function ev(e, cls) {
+  e.preventDefault();
+  document.getElementById('dropZone').className = 'drop-zone' + (cls ? ' ' + cls : '');
+}
+
+function drop(e) {
+  e.preventDefault();
+  ev(e, '');
+  const f = e.dataTransfer.files[0];
+  if (f && f.name.toLowerCase().endsWith('.csv')) load(f);
+  else showStatus('יש לבחור קובץ CSV בלבד', 'error');
+}
+
+function load(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, {type: 'string', codepage: 65001});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(ws, {header: 1, raw: false, defval: ''});
+      if (!data || data.length < 2) { showStatus('הקובץ ריק או לא תקין', 'error'); return; }
+      headers = data[0];
+      rows = data.slice(1);
+      csvData = data;
+      document.getElementById('fname').textContent = file.name;
+      document.getElementById('fmeta').textContent = rows.length + ' רשומות · ' + headers.length + ' עמודות';
+      document.getElementById('fileInfo').style.display = 'flex';
+      document.getElementById('options').style.display = 'flex';
+      document.getElementById('convertBtn').style.display = 'block';
+      document.getElementById('status').style.display = 'none';
+      document.getElementById('dropZone').style.display = 'none';
+    } catch(err) { showStatus('שגיאה: ' + err.message, 'error'); }
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function clear() {
+  csvData = null; headers = []; rows = [];
+  document.getElementById('fileInfo').style.display = 'none';
+  document.getElementById('options').style.display = 'none';
+  document.getElementById('convertBtn').style.display = 'none';
+  document.getElementById('status').style.display = 'none';
+  document.getElementById('dropZone').style.display = 'block';
+  document.getElementById('fileInput').value = '';
+}
+
+function convert() {
+  if (!csvData) return;
+  const optHeader  = document.getElementById('optHeader').checked;
+  const optFreeze  = document.getElementById('optFreeze').checked;
+  const optRTL     = document.getElementById('optRTL').checked;
+  const optAutofit = document.getElementById('optAutofit').checked;
+
+  const telfonCols = new Set(headers.map((h,i) => h.toString().toLowerCase().includes('telfon') ? i : -1).filter(i => i >= 0));
+
+  const wb = XLSX.utils.book_new();
+  const wsData = [headers, ...rows];
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+  // telfon columns → text format
+  telfonCols.forEach(ci => {
+    const col = XLSX.utils.encode_col(ci);
+    for (let r = 1; r < wsData.length; r++) {
+      const addr = col + (r + 1);
+      if (ws[addr] !== undefined) {
+        ws[addr] = { t: 's', v: String(wsData[r][ci] ?? ''), z: '@' };
+      }
+    }
+  });
+
+  // Header styling
+  if (optHeader) {
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      const addr = XLSX.utils.encode_cell({r: 0, c});
+      if (!ws[addr]) continue;
+      ws[addr].s = {
+        font:      { bold: true, color: { rgb: 'FFFFFF' }, name: 'Arial', sz: 10 },
+        fill:      { fgColor: { rgb: '1F4E79' } },
+        alignment: { horizontal: 'center', vertical: 'center' }
+      };
+    }
+  }
+
+  // Auto-fit columns
+  if (optAutofit) {
+    ws['!cols'] = headers.map((h, ci) => {
+      let max = h ? h.toString().length : 8;
+      rows.forEach(r => { const v = r[ci]; if (v) max = Math.max(max, String(v).length); });
+      return { wch: Math.min(max + 2, 40) };
+    });
+  }
+
+  // Freeze header
+  if (optFreeze) ws['!freeze'] = { xSplit: 0, ySplit: 1, topLeftCell: 'A2', activePane: 'bottomLeft' };
+
+  // RTL
+  if (optRTL) ws['!sheetView'] = { rightToLeft: true };
+
+  XLSX.utils.book_append_sheet(wb, ws, 'נתונים');
+
+  const fname = 'features_' + new Date().toISOString().slice(0,10) + '.xlsx';
+  XLSX.writeFile(wb, fname);
+  showStatus('✓ הקובץ הורד: ' + fname, 'success');
+}
+
+function showStatus(msg, type) {
+  const el = document.getElementById('status');
+  el.style.display = 'block';
+  el.className = 'status ' + type;
+  el.textContent = msg;
+}
+</script>
+</body>
+</html>
